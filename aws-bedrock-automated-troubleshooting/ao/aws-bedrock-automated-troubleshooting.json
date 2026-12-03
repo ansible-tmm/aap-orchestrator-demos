@@ -1,13 +1,64 @@
 {
   "name": "AWS Bedrock Automated Troubleshooting",
-  "description": "SQS/EDA webhook starts evidence collection on a RHEL host (demo scenario: broken nginx config). An OpenFlake incident is opened, a Bedrock-backed Task agent uses AAP MCP to discover the golden-config job template with a confidence score, an operator approves, AAP remediates, and a Bedrock close summary updates OpenFlake.",
+  "description": "Starts from a manual survey or an SQS/EDA webhook (inject-fault stays outside this workflow). Gathers host evidence, opens an OpenFlake incident, and a Bedrock-backed Task agent uses AAP MCP to recommend a golden-config job template. Approved path remediates and closes with a Bedrock summary; rejected path uses a Bedrock agent to write the rejection note onto the ticket.",
   "schema_version": "2.0.0",
   "triggers": [
     {
+      "id": "trigger_manual",
+      "name": "Manual Troubleshooting Start",
+      "type": "manual_trigger",
+      "position": { "x": 40, "y": 120 },
+      "parameters": {
+        "input_schema": {
+          "type": "object",
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "required": ["host", "summary"],
+          "properties": {
+            "issue_id": {
+              "type": "string",
+              "default": "manual-demo-001",
+              "description": "Correlation id for the incident"
+            },
+            "host": {
+              "type": "string",
+              "default": "rhel10-demo",
+              "description": "Inventory hostname / limit for evidence and remediation"
+            },
+            "summary": {
+              "type": "string",
+              "default": "Unknown service degradation - automated troubleshooting requested",
+              "description": "Short problem statement"
+            },
+            "severity": {
+              "type": "string",
+              "default": "high",
+              "description": "Incident severity"
+            },
+            "source": {
+              "type": "string",
+              "default": "manual-trigger",
+              "description": "Event source label"
+            },
+            "service": {
+              "type": "string",
+              "default": "nginx",
+              "description": "Suspected service (demo scenario)"
+            },
+            "requested_action": {
+              "type": "string",
+              "default": "bedrock_troubleshoot",
+              "description": "Must be bedrock_troubleshoot for SQS/EDA parity"
+            }
+          },
+          "additionalProperties": true
+        }
+      }
+    },
+    {
       "id": "trigger_webhook",
-      "name": "Troubleshooting Event Received",
+      "name": "SQS Troubleshooting Event",
       "type": "webhook_trigger",
-      "position": { "x": 40, "y": 280 },
+      "position": { "x": 40, "y": 400 },
       "parameters": {
         "webhook_path": "bedrock-automated-troubleshooting",
         "input_schema": {
@@ -32,15 +83,15 @@
       "id": "gather_evidence",
       "name": "Gather Host Evidence",
       "type": "aap_job_template",
-      "position": { "x": 360, "y": 260 },
+      "position": { "x": 400, "y": 260 },
       "parameters": {
         "credential_id": "REPLACE_WITH_AAP_CREDENTIAL_ID",
         "job_template_name": "Bedrock Demo - Gather Host Evidence",
         "organization_name": "Default",
-        "limit": "${trigger_webhook.host}",
+        "limit": "${trigger_manual.host}${trigger_webhook.host}",
         "extra_vars": {
-          "issue_id": "${trigger_webhook.issue_id}",
-          "summary": "${trigger_webhook.summary}"
+          "issue_id": "${trigger_manual.issue_id}${trigger_webhook.issue_id}",
+          "summary": "${trigger_manual.summary}${trigger_webhook.summary}"
         }
       }
     },
@@ -48,16 +99,16 @@
       "id": "open_incident",
       "name": "Open OpenFlake Incident",
       "type": "aap_job_template",
-      "position": { "x": 680, "y": 260 },
+      "position": { "x": 720, "y": 260 },
       "parameters": {
         "credential_id": "REPLACE_WITH_AAP_CREDENTIAL_ID",
         "job_template_name": "Bedrock Demo - Open OpenFlake Incident",
         "organization_name": "Default",
         "extra_vars": {
-          "host": "${trigger_webhook.host}",
-          "summary": "${trigger_webhook.summary}",
-          "severity": "${trigger_webhook.severity}",
-          "issue_id": "${trigger_webhook.issue_id}",
+          "host": "${trigger_manual.host}${trigger_webhook.host}",
+          "summary": "${trigger_manual.summary}${trigger_webhook.summary}",
+          "severity": "${trigger_manual.severity}${trigger_webhook.severity}",
+          "issue_id": "${trigger_manual.issue_id}${trigger_webhook.issue_id}",
           "evidence_summary": "${gather_evidence.artifacts.evidence_summary}"
         }
       }
@@ -66,11 +117,11 @@
       "id": "plan_remediation",
       "name": "Bedrock Plan Remediation",
       "type": "agentic",
-      "position": { "x": 1000, "y": 220 },
+      "position": { "x": 1040, "y": 220 },
       "parameters": {
         "model": "REPLACE_WITH_BEDROCK_MODEL",
         "credential_id": "REPLACE_WITH_BEDROCK_AI_CREDENTIAL_ID",
-        "prompt": "You are an automated troubleshooting agent for Ansible Automation Platform, powered by AWS Bedrock.\n\nAn unknown-issue event arrived from SQS:\n${trigger_webhook}\n\nHost evidence from Ansible (set_stats artifacts):\n- Host: ${gather_evidence.artifacts.analyzed_host}\n- OS: ${gather_evidence.artifacts.os_distribution}\n- Suspected service: ${gather_evidence.artifacts.suspected_service}\n- nginx installed: ${gather_evidence.artifacts.nginx_installed}\n- nginx service state: ${gather_evidence.artifacts.nginx_service_state}\n- nginx -t rc: ${gather_evidence.artifacts.nginx_config_test_rc}\n- nginx -t error: ${gather_evidence.artifacts.nginx_config_test_error}\n- nginx.conf preview: ${gather_evidence.artifacts.nginx_conf_preview}\n- journal preview: ${gather_evidence.artifacts.nginx_journal_preview}\n- HTTP port 80 status: ${gather_evidence.artifacts.http_port80_status}\n- Evidence summary: ${gather_evidence.artifacts.evidence_summary}\n\nOpenFlake incident: ${open_incident.artifacts.openflake_incident_number}\n\nUsing AAP MCP tools, list available job templates. Prefer templates whose names start with \"Bedrock Demo -\" and look for a golden / desired-state nginx configuration remediation (exact name expected when present: \"Bedrock Demo - Apply Nginx Golden Config\").\n\nCompare the broken config evidence to that golden-config template. Do NOT launch any job template. Only plan remediation.\n\nReturn structured JSON only.",
+        "prompt": "You are an automated troubleshooting agent for Ansible Automation Platform, powered by AWS Bedrock.\n\nEvent (manual survey or SQS webhook - one side is populated):\n- issue_id: ${trigger_manual.issue_id}${trigger_webhook.issue_id}\n- host: ${trigger_manual.host}${trigger_webhook.host}\n- summary: ${trigger_manual.summary}${trigger_webhook.summary}\n- severity: ${trigger_manual.severity}${trigger_webhook.severity}\n- source: ${trigger_manual.source}${trigger_webhook.source}\n- service: ${trigger_manual.service}${trigger_webhook.service}\n\nHost evidence from Ansible (set_stats artifacts):\n- Host: ${gather_evidence.artifacts.analyzed_host}\n- OS: ${gather_evidence.artifacts.os_distribution}\n- Suspected service: ${gather_evidence.artifacts.suspected_service}\n- nginx installed: ${gather_evidence.artifacts.nginx_installed}\n- nginx service state: ${gather_evidence.artifacts.nginx_service_state}\n- nginx -t rc: ${gather_evidence.artifacts.nginx_config_test_rc}\n- nginx -t error: ${gather_evidence.artifacts.nginx_config_test_error}\n- nginx.conf preview: ${gather_evidence.artifacts.nginx_conf_preview}\n- journal preview: ${gather_evidence.artifacts.nginx_journal_preview}\n- HTTP port 80 status: ${gather_evidence.artifacts.http_port80_status}\n- Evidence summary: ${gather_evidence.artifacts.evidence_summary}\n\nOpenFlake incident: ${open_incident.artifacts.openflake_incident_number}\n\nUsing AAP MCP tools, list available job templates. Prefer templates whose names start with \"Bedrock Demo -\" and look for a golden / desired-state nginx configuration remediation (exact name expected when present: \"Bedrock Demo - Apply Nginx Golden Config\").\n\nCompare the broken config evidence to that golden-config template. Do NOT launch any job template. Only plan remediation.\n\nReturn structured JSON only.",
         "response_schema": {
           "type": "object",
           "required": ["selected_template", "confidence", "risk_level", "analysis", "recommendation"],
@@ -103,7 +154,7 @@
       "id": "update_waiting_approval",
       "name": "Update OpenFlake - Waiting Approval",
       "type": "aap_job_template",
-      "position": { "x": 1320, "y": 220 },
+      "position": { "x": 1360, "y": 220 },
       "parameters": {
         "credential_id": "REPLACE_WITH_AAP_CREDENTIAL_ID",
         "job_template_name": "Bedrock Demo - Update OpenFlake Incident",
@@ -118,9 +169,9 @@
       "id": "approve_remediation",
       "name": "Approve Remediation",
       "type": "approval",
-      "position": { "x": 1640, "y": 220 },
+      "position": { "x": 1680, "y": 220 },
       "parameters": {
-        "prompt": "Bedrock agent recommends ${plan_remediation.result.content.selected_template} (confidence ${plan_remediation.result.content.confidence}%, risk ${plan_remediation.result.content.risk_level}) for host ${trigger_webhook.host}.\n\n${plan_remediation.result.content.recommendation}\n\nOpenFlake: ${open_incident.artifacts.openflake_incident_number}\n\nApprove to run the remediation job template.",
+        "prompt": "Bedrock agent recommends ${plan_remediation.result.content.selected_template} (confidence ${plan_remediation.result.content.confidence}%, risk ${plan_remediation.result.content.risk_level}) for host ${trigger_manual.host}${trigger_webhook.host}.\n\n${plan_remediation.result.content.recommendation}\n\nOpenFlake: ${open_incident.artifacts.openflake_incident_number}\n\nApprove to run the remediation job template. Reject to escalate with an AI-written ticket note (no remediation).",
         "fallback_decision": "reject"
       }
     },
@@ -128,35 +179,35 @@
       "id": "run_remediation",
       "name": "Run Recommended Job Template",
       "type": "aap_job_template",
-      "position": { "x": 1960, "y": 80 },
+      "position": { "x": 2000, "y": 40 },
       "parameters": {
         "credential_id": "REPLACE_WITH_AAP_CREDENTIAL_ID",
         "job_template_name": "${plan_remediation.result.content.selected_template}",
         "organization_name": "Default",
-        "limit": "${trigger_webhook.host}"
+        "limit": "${trigger_manual.host}${trigger_webhook.host}"
       }
     },
     {
       "id": "validate_healthy",
       "name": "Validate Service Healthy",
       "type": "aap_job_template",
-      "position": { "x": 2280, "y": 80 },
+      "position": { "x": 2320, "y": 40 },
       "parameters": {
         "credential_id": "REPLACE_WITH_AAP_CREDENTIAL_ID",
         "job_template_name": "Bedrock Demo - Validate Service Healthy",
         "organization_name": "Default",
-        "limit": "${trigger_webhook.host}"
+        "limit": "${trigger_manual.host}${trigger_webhook.host}"
       }
     },
     {
       "id": "close_summary_agent",
       "name": "Bedrock Close Summary",
       "type": "agentic",
-      "position": { "x": 2600, "y": 80 },
+      "position": { "x": 2640, "y": 40 },
       "parameters": {
         "model": "REPLACE_WITH_BEDROCK_MODEL",
         "credential_id": "REPLACE_WITH_BEDROCK_AI_CREDENTIAL_ID",
-        "prompt": "Write a short incident close-out note for OpenFlake (3-6 sentences). No tools needed.\n\nEvent: ${trigger_webhook}\nAgent plan: template=${plan_remediation.result.content.selected_template}, confidence=${plan_remediation.result.content.confidence}, analysis=${plan_remediation.result.content.analysis}\nValidation: ${validate_healthy.artifacts}\n\nBe factual and suitable as an ITSM work note.",
+        "prompt": "Write a short incident close-out note for OpenFlake (3-6 sentences). No tools needed.\n\nHost: ${trigger_manual.host}${trigger_webhook.host}\nSummary: ${trigger_manual.summary}${trigger_webhook.summary}\nAgent plan: template=${plan_remediation.result.content.selected_template}, confidence=${plan_remediation.result.content.confidence}, analysis=${plan_remediation.result.content.analysis}\nValidation: ${validate_healthy.artifacts}\n\nBe factual and suitable as an ITSM work note.",
         "response_schema": {
           "type": "object",
           "required": ["close_summary"],
@@ -173,7 +224,7 @@
       "id": "resolve_incident",
       "name": "Resolve OpenFlake Incident",
       "type": "aap_job_template",
-      "position": { "x": 2920, "y": 80 },
+      "position": { "x": 2960, "y": 40 },
       "parameters": {
         "credential_id": "REPLACE_WITH_AAP_CREDENTIAL_ID",
         "job_template_name": "Bedrock Demo - Update OpenFlake Incident",
@@ -188,31 +239,54 @@
       }
     },
     {
-      "id": "remediation_rejected",
-      "name": "Remediation Rejected",
+      "id": "rejection_note_agent",
+      "name": "Bedrock Rejection Note",
+      "type": "agentic",
+      "position": { "x": 2000, "y": 420 },
+      "parameters": {
+        "model": "REPLACE_WITH_BEDROCK_MODEL",
+        "credential_id": "REPLACE_WITH_BEDROCK_AI_CREDENTIAL_ID",
+        "prompt": "An operator REJECTED the automated remediation. Write an ITSM work note (4-7 sentences) for OpenFlake. No tools needed.\n\nInclude:\n- That automation did not change the host\n- What was recommended (${plan_remediation.result.content.selected_template}, confidence ${plan_remediation.result.content.confidence}%)\n- Brief analysis: ${plan_remediation.result.content.analysis}\n- Suggested next manual steps for an SRE\n\nHost: ${trigger_manual.host}${trigger_webhook.host}\nIncident: ${open_incident.artifacts.openflake_incident_number}\nOriginal summary: ${trigger_manual.summary}${trigger_webhook.summary}",
+        "response_schema": {
+          "type": "object",
+          "required": ["rejection_note"],
+          "properties": {
+            "rejection_note": {
+              "type": "string",
+              "description": "ITSM work note after operator rejection"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "update_rejected",
+      "name": "Update OpenFlake - Rejected",
       "type": "aap_job_template",
-      "position": { "x": 1960, "y": 400 },
+      "position": { "x": 2320, "y": 420 },
       "parameters": {
         "credential_id": "REPLACE_WITH_AAP_CREDENTIAL_ID",
         "job_template_name": "Bedrock Demo - Update OpenFlake Incident",
         "organization_name": "Default",
         "extra_vars": {
           "openflake_incident_sys_id": "${open_incident.artifacts.openflake_incident_sys_id}",
-          "work_note_text": "[AO] Operator rejected Bedrock recommendation ${plan_remediation.result.content.selected_template}. No remediation executed. Manual follow-up required."
+          "work_note_text": "[AO/Bedrock] Operator rejected remediation - no changes applied.\n${rejection_note_agent.result.content.rejection_note}"
         }
       }
     }
   ],
   "edges": [
+    { "from": "trigger_manual", "to": "gather_evidence" },
     { "from": "trigger_webhook", "to": "gather_evidence" },
     { "from": "gather_evidence", "to": "open_incident" },
     { "from": "open_incident", "to": "plan_remediation" },
     { "from": "plan_remediation", "to": "update_waiting_approval" },
     { "from": "update_waiting_approval", "to": "approve_remediation" },
     { "from": "approve_remediation", "to": "run_remediation", "from_port": "approved" },
-    { "from": "approve_remediation", "to": "remediation_rejected", "from_port": "rejected" },
+    { "from": "approve_remediation", "to": "rejection_note_agent", "from_port": "rejected" },
     { "from": "run_remediation", "to": "validate_healthy" },
     { "from": "validate_healthy", "to": "close_summary_agent" },
-    { "from": "close_summary_agent", "to": "resolve_incident" }
+    { "from": "close_summary_agent", "to": "resolve_incident" },
+    { "from": "rejection_note_agent", "to": "update_rejected" }
   ]
 }

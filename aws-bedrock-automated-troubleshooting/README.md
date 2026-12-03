@@ -2,18 +2,23 @@
 
 **Status: Coming soon** - scaffold ready for lab wiring and smoke test.
 
-SQS delivers an unknown-issue event. Automation orchestrator gathers host evidence, opens an OpenFlake incident, and a **Bedrock-backed Task agent** uses AAP MCP to recommend a remediation job template with a confidence score. An operator approves; AAP applies the fix; Bedrock writes the close summary.
+**Outside automation orchestrator (human setup):** inject a broken **nginx** config on **RHEL 10** (AAP JT or by hand). That failure is what monitoring/SQS (or a manual AO start) reacts to.
 
-**Demo scenario:** a broken **nginx** configuration on **RHEL 10**. Nginx is the concrete fault in the playbooks - the marketplace card markets the Bedrock troubleshooting pattern.
+**Inside AO:** manual survey **or** SQS/EDA webhook → gather evidence → OpenFlake → Bedrock plan (+ AAP MCP) → approval. Approved path remediates and closes with a Bedrock summary; rejected path branches to a Bedrock rejection note on the ticket (no host changes).
 
 ## Flow
 
 ```text
-Inject nginx fault → Publish SQS event → EDA → AO webhook
-  → Gather evidence → Open OpenFlake incident
-  → Bedrock agent (+ AAP MCP) → Update OpenFlake (waiting approval)
-  → Human approval → Golden config JT → Validate
-  → Bedrock close summary → Resolve OpenFlake
+Outside AO:
+  Inject nginx fault (AAP JT or manual) → SQS event (optional if using manual AO trigger)
+
+Inside AO:
+  Manual trigger  OR  SQS/EDA webhook
+    → Gather evidence → Open OpenFlake incident
+    → Bedrock agent (+ AAP MCP) → Update OpenFlake (waiting approval)
+    → Human approval
+         ├── Approved → Golden config JT → Validate → Bedrock close summary → Resolve OpenFlake
+         └── Rejected → Bedrock rejection note → Update OpenFlake (escalate, no remediations)
 ```
 
 ## Job templates
