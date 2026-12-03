@@ -1,0 +1,54 @@
+---
+- name: POST troubleshooting event to automation orchestrator webhook
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  tasks:
+    - name: Derive token endpoint from webhook URL
+      ansible.builtin.set_fact:
+        _ao_token_url: >-
+          {{ ao_webhook_token_url | default(
+               ao_webhook_url | regex_replace('/api/v1/webhooks/.*$', '/api/v1/auth/token')
+             ) }}
+
+    - name: Exchange OAuth2 client credentials for access token
+      block:
+        - name: Obtain access token from AO token endpoint
+          ansible.builtin.uri:
+            url: "{{ _ao_token_url }}"
+            method: POST
+            body_format: form-urlencoded
+            body:
+              grant_type: client_credentials
+              client_id: "{{ ao_webhook_client_id }}"
+              client_secret: "{{ ao_webhook_client_secret }}"
+            status_code: [200]
+            validate_certs: "{{ ao_webhook_validate_certs | default(false) | bool }}"
+          register: oauth_response
+          no_log: true
+      rescue:
+        - name: Show token request failure (credentials redacted)
+          ansible.builtin.fail:
+            msg: >-
+              OAuth2 token request to {{ _ao_token_url }} failed -
+              HTTP {{ oauth_response.status | default('unknown') }}: {{ oauth_response.msg | default('no details') }}.
+              Check ao_webhook_client_id and ao_webhook_client_secret.
+
+    - name: POST payload to AO webhook
+      ansible.builtin.uri:
+        url: "{{ ao_webhook_url }}"
+        method: POST
+        headers:
+          Content-Type: application/json
+          Authorization: "Bearer {{ oauth_response.json.access_token }}"
+        body_format: json
+        body:
+          issue_id: "{{ issue_id }}"
+          host: "{{ host }}"
+          summary: "{{ summary }}"
+          severity: "{{ severity | default('unknown') }}"
+          source: "{{ source | default('eda-sqs') }}"
+          service: "{{ service | default('nginx') }}"
+          requested_action: "{{ requested_action | default('bedrock_troubleshoot') }}"
+        status_code: [200, 201, 202, 204]
+        validate_certs: "{{ ao_webhook_validate_certs | default(false) | bool }}"

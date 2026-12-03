@@ -1,0 +1,59 @@
+# Setup guide - AWS Bedrock Automated Troubleshooting
+
+## Prerequisites
+
+| Component | Purpose |
+|---|---|
+| AAP 2.7+ with automation orchestrator | Workflow + job templates |
+| AAP MCP reachable from AO | Agent discovers job templates |
+| RHEL 10 demo host | nginx fault + golden config target |
+| AWS credentials | SQS + Bedrock |
+| OpenFlake | Incident create/update/resolve |
+| Bedrock inference endpoint | AO AI credential (not LiteMaaS) |
+
+## 1. Bedrock infra (once per lab)
+
+1. Run **Infrastructure | AWS - Provision Bedrock Access**.
+2. Run **Infrastructure | AWS - Provision Bedrock Inference Endpoint** against a Podman host.
+3. Create an AO AI credential from the printed `base_url`, `api_key`, and model name.
+4. Details: [`../infrastructure/aws-bedrock/README.md`](../infrastructure/aws-bedrock/README.md)
+
+## 2. AAP project and job templates
+
+Sync this repository (or the `aws-bedrock-automated-troubleshooting/` subtree) into an AAP project. Create the job templates listed in [README.md](README.md).
+
+Attach:
+
+- Machine credential + inventory limit for host-targeted JTs
+- AWS credential for SQS playbooks
+- OpenFlake credential for incident playbooks
+- Prompt on launch / extra vars as needed for AO expressions
+
+Exact golden JT name the agent looks for:
+
+`Bedrock Demo - Apply Nginx Golden Config`
+
+## 3. Import AO workflow
+
+1. Import [`ao/aws-bedrock-automated-troubleshooting.json`](ao/aws-bedrock-automated-troubleshooting.json).
+2. Bind AAP credential on every `aap_job_template` step.
+3. Bind the **Bedrock** AI credential + model on both agentic steps.
+4. Enable AAP MCP tools on **Bedrock Plan Remediation**.
+5. Authorize a service account on webhook path `bedrock-automated-troubleshooting`.
+
+## 4. EDA
+
+Follow [eda/SETUP_EDA.md](eda/SETUP_EDA.md).
+
+## 5. Presenter runbook
+
+1. **Inject** - launch Bedrock Demo - Inject Nginx Fault against the RHEL 10 host.
+2. **Publish** - launch Bedrock Demo - Publish Troubleshooting Event (`target_host` = inventory hostname).
+3. Watch EDA → Post AO Webhook → AO Workflow Runs.
+4. Confirm OpenFlake incident opened after evidence collection.
+5. Expand the Bedrock plan step - show `selected_template` + `confidence`.
+6. Approve - golden config runs - validate - close summary - OpenFlake resolved.
+
+## Webhook payload
+
+See [`test/sample_event.json`](test/sample_event.json). `requested_action` must be `bedrock_troubleshoot`.

@@ -1,0 +1,98 @@
+---
+# Collect nginx / host evidence for the Bedrock troubleshooting agent.
+# Limit / inventory should target the affected host from the SQS event.
+
+- name: Gather host evidence for Bedrock troubleshooting
+  hosts: "{{ target_hosts | default(_host | default('all')) }}"
+  become: true
+  gather_facts: true
+  vars:
+    nginx_conf_path: "{{ nginx_conf_path | default('/etc/nginx/nginx.conf') }}"
+
+  tasks:
+    - name: Check whether nginx package is installed
+      ansible.builtin.package_facts:
+        manager: auto
+
+    - name: Collect nginx service facts
+      ansible.builtin.service_facts:
+
+    - name: Read nginx.conf when present
+      ansible.builtin.slurp:
+        src: "{{ nginx_conf_path }}"
+      register: nginx_conf_slurp
+      failed_when: false
+
+    - name: Run nginx -t (capture failures)
+      ansible.builtin.command:
+        cmd: nginx -t
+      register: nginx_test
+      failed_when: false
+      changed_when: false
+      when: "'nginx' in ansible_facts.packages"
+
+    - name: Capture recent nginx / httpd journal lines
+      ansible.builtin.shell: |
+        set -o pipefail
+        journalctl -u nginx --no-pager -n 40 2>/dev/null || true
+      args:
+        executable: /bin/bash
+      register: nginx_journal
+      changed_when: false
+      failed_when: false
+
+    - name: Probe local HTTP port 80
+      ansible.builtin.uri:
+        url: http://127.0.0.1/
+        status_code: [-1, 200, 301, 302, 403, 404, 500, 502, 503]
+        return_content: false
+        timeout: 5
+      register: http_probe
+      failed_when: false
+
+    - name: Build evidence facts
+      ansible.builtin.set_fact:
+        _nginx_installed: "{{ 'nginx' in ansible_facts.packages }}"
+        _nginx_state: "{{ ansible_facts.services['nginx.service'].state | default('absent') }}"
+        _nginx_conf_text: >-
+          {{
+            (nginx_conf_slurp.content | b64decode)
+            if (nginx_conf_slurp.content is defined)
+            else ''
+          }}
+        _nginx_test_rc: "{{ nginx_test.rc | default('n/a') }}"
+        _nginx_test_err: "{{ nginx_test.stderr | default('') | truncate(800) }}"
+        _journal_preview: "{{ nginx_journal.stdout | default('') | truncate(1200) }}"
+        _http_status: "{{ http_probe.status | default('unreachable') }}"
+
+    - name: Publish evidence artifacts for AO Task agent
+      ansible.builtin.set_stats:
+        data:
+          analyzed_host: "{{ inventory_hostname }}"
+          gathered_at: "{{ ansible_date_time.iso8601 }}"
+          os_distribution: "{{ ansible_distribution }} {{ ansible_distribution_version }}"
+          kernel: "{{ ansible_kernel }}"
+          nginx_installed: "{{ _nginx_installed }}"
+          nginx_service_state: "{{ _nginx_state }}"
+          nginx_conf_path: "{{ nginx_conf_path }}"
+          nginx_conf_preview: "{{ _nginx_conf_text | truncate(1500) }}"
+          nginx_config_test_rc: "{{ _nginx_test_rc }}"
+          nginx_config_test_error: "{{ _nginx_test_err }}"
+          nginx_journal_preview: "{{ _journal_preview }}"
+          http_port80_status: "{{ _http_status }}"
+          suspected_service: nginx
+          evidence_summary: >-
+            Host {{ inventory_hostname }} ({{ ansible_distribution }} {{ ansible_distribution_version }}):
+            nginx installed={{ _nginx_installed }}, service={{ _nginx_state }},
+            nginx -t rc={{ _nginx_test_rc }}, http/80={{ _http_status }}.
+        per_host: false
+        aggregate: false
+      run_once: true
+
+    - name: Show evidence summary
+      ansible.builtin.debug:
+        msg:
+          host: "{{ inventory_hostname }}"
+          nginx_service: "{{ _nginx_state }}"
+          nginx_test_rc: "{{ _nginx_test_rc }}"
+          http_status: "{{ _http_status }}"

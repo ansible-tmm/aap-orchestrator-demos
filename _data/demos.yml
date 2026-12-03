@@ -248,6 +248,47 @@
       classDef noBorder fill:transparent,stroke:transparent
       class A,B,C,D,E,F,G noBorder
 
+- slug: aws-bedrock-automated-troubleshooting
+  title: AWS Bedrock Automated Troubleshooting
+  subtitle: SQS alert to Bedrock agent to approved AAP fix
+  category: incident-remediation
+  status: coming-soon
+  featured: false
+  uses_ai: true
+  tmm_created: true
+  tags:
+    - Task agent
+    - Approval
+    - MCP
+    - EDA
+    - AWS
+    - Bedrock
+  thumbnail:
+    gradient: "linear-gradient(135deg, #1a2a3a 0%, #0a1520 50%, #3a2a1a 100%)"
+    icon: "🧠"
+  blurb: An unknown service fault on RHEL 10 (demo scenario - broken nginx config) lands on SQS. Automation orchestrator gathers evidence, a Bedrock Task agent finds the golden-config job template via AAP MCP, an operator approves, and AAP remediates while OpenFlake tracks the incident.
+  stats:
+    workflows: 1
+    playbooks: 9
+    setup_minutes: 45
+  url: /demos/aws-bedrock-automated-troubleshooting/
+  github_path: aws-bedrock-automated-troubleshooting/
+  github_doc: aws-bedrock-automated-troubleshooting/README.md
+  setup_guide: aws-bedrock-automated-troubleshooting/SETUP_GUIDE.md
+  workflow_json: aws-bedrock-automated-troubleshooting/ao/aws-bedrock-automated-troubleshooting.json
+  workflow_mermaid: |
+    flowchart LR
+      A@{ img: "__ASSET__/assets/icons/manual-trigger.png", label: "Inject fault + SQS event", pos: "b", h: 96, constraint: "on" } --> B@{ img: "__ASSET__/assets/icons/script-node.png", label: "EDA rulebook", pos: "b", h: 96, constraint: "on" }
+      B --> C@{ img: "__ASSET__/assets/icons/manual-trigger.png", label: "AO webhook", pos: "b", h: 96, constraint: "on" }
+      C --> D@{ img: "__ASSET__/assets/icons/launch-aap-job-template.png", label: "Gather evidence", pos: "b", h: 96, constraint: "on" }
+      D --> E@{ img: "__ASSET__/assets/icons/launch-aap-job-template.png", label: "Open OpenFlake", pos: "b", h: 96, constraint: "on" }
+      E --> F@{ img: "__ASSET__/assets/icons/task-agent.png", label: "Bedrock plan + MCP", pos: "b", h: 96, constraint: "on" }
+      F --> G@{ img: "__ASSET__/assets/icons/approval-node.png", label: "Approve fix", pos: "b", h: 96, constraint: "on" }
+      G -->|Approved| H@{ img: "__ASSET__/assets/icons/launch-aap-job-template.png", label: "Golden config JT", pos: "b", h: 96, constraint: "on" }
+      H --> I@{ img: "__ASSET__/assets/icons/task-agent.png", label: "Bedrock close summary", pos: "b", h: 96, constraint: "on" }
+      classDef noBorder fill:transparent,stroke:transparent
+      class A,B,C,D,E,F,G,H,I noBorder
+
 - slug: ticket-enrichment
   title: Ticket Enrichment
   subtitle: Intelligent Ticket Enrichment and Incident Remediation

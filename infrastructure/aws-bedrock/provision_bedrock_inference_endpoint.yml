@@ -1,0 +1,92 @@
+---
+# Stand up LiteLLM in front of Amazon Bedrock so automation orchestrator can
+# use an OpenAI-compatible base_url / api_key / model credential.
+
+- name: Provision Bedrock inference endpoint (LiteLLM proxy)
+  hosts: "{{ target_hosts | default('all') }}"
+  become: true
+  gather_facts: true
+  vars:
+    aws_region: "{{ aws_region | default('us-east-1') }}"
+    bedrock_model_id: "{{ bedrock_model_id | default('anthropic.claude-3-5-sonnet-20241022-v2:0') }}"
+    litellm_model_name: "{{ litellm_model_name | default('bedrock-claude') }}"
+    litellm_port: "{{ litellm_port | default(4000) }}"
+    litellm_api_key: "{{ litellm_api_key | default('sk-bedrock-demo-key') }}"
+    litellm_config_path: /opt/bedrock-litellm/config.yaml
+    litellm_container_name: bedrock-litellm
+
+  tasks:
+    - name: Install Podman
+      ansible.builtin.dnf:
+        name: podman
+        state: present
+
+    - name: Create LiteLLM config directory
+      ansible.builtin.file:
+        path: /opt/bedrock-litellm
+        state: directory
+        mode: "0755"
+
+    - name: Write LiteLLM Bedrock config
+      ansible.builtin.copy:
+        dest: "{{ litellm_config_path }}"
+        mode: "0600"
+        content: |
+          model_list:
+            - model_name: {{ litellm_model_name }}
+              litellm_params:
+                model: bedrock/{{ bedrock_model_id }}
+                aws_region_name: {{ aws_region }}
+
+          general_settings:
+            master_key: {{ litellm_api_key }}
+
+    - name: Stop existing LiteLLM container when present
+      ansible.builtin.command:
+        cmd: podman rm -f {{ litellm_container_name }}
+      register: litellm_rm
+      changed_when: litellm_rm.rc == 0
+      failed_when: false
+
+    - name: Start LiteLLM container for Bedrock
+      ansible.builtin.command:
+        cmd: >-
+          podman run -d
+          --name {{ litellm_container_name }}
+          --restart=always
+          -p {{ litellm_port }}:4000
+          -v {{ litellm_config_path }}:/app/config.yaml:Z
+          -e AWS_ACCESS_KEY_ID
+          -e AWS_SECRET_ACCESS_KEY
+          -e AWS_SESSION_TOKEN
+          -e AWS_DEFAULT_REGION={{ aws_region }}
+          -e AWS_REGION={{ aws_region }}
+          ghcr.io/berriai/litellm:main-latest
+          --config /app/config.yaml --port 4000
+      environment:
+        AWS_ACCESS_KEY_ID: "{{ lookup('env', 'AWS_ACCESS_KEY_ID') | default('', true) }}"
+        AWS_SECRET_ACCESS_KEY: "{{ lookup('env', 'AWS_SECRET_ACCESS_KEY') | default('', true) }}"
+        AWS_SESSION_TOKEN: "{{ lookup('env', 'AWS_SESSION_TOKEN') | default('', true) }}"
+        AWS_DEFAULT_REGION: "{{ aws_region }}"
+      register: litellm_run
+      changed_when: litellm_run.rc == 0
+
+    - name: Wait for LiteLLM health
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:{{ litellm_port }}/health"
+        status_code: [200, 401]
+      register: litellm_health
+      retries: 20
+      delay: 3
+      until: litellm_health.status is defined
+
+    - name: Print AO credential binding values
+      ansible.builtin.debug:
+        msg:
+          - "LiteLLM is listening on port {{ litellm_port }}"
+          - "AO AI credential base_url: http://{{ ansible_host | default(inventory_hostname) }}:{{ litellm_port }}/v1"
+          - "AO AI credential api_key: {{ litellm_api_key }}"
+          - "AO AI credential / agent model name: {{ litellm_model_name }}"
+          - "Underlying Bedrock model id: {{ bedrock_model_id }}"
+          - "Bind these on both Bedrock agent steps in AWS Bedrock Automated Troubleshooting."
+          - "If the container needs AWS creds, attach an AWS credential to this job template or ensure instance role access to Bedrock."
