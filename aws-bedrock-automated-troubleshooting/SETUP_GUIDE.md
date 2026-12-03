@@ -47,12 +47,18 @@ Follow [eda/SETUP_EDA.md](eda/SETUP_EDA.md).
 
 ## 5. Presenter runbook
 
-1. **Inject** - launch Bedrock Demo - Inject Nginx Fault against the RHEL 10 host.
-2. **Publish** - launch Bedrock Demo - Publish Troubleshooting Event (`target_host` = inventory hostname).
-3. Watch EDA → Post AO Webhook → AO Workflow Runs.
+**Outside AO**
+
+1. **Inject** - launch Bedrock Demo - Inject Nginx Fault against the RHEL 10 host (or break nginx by hand).
+2. **Signal** - either publish Bedrock Demo - Publish Troubleshooting Event (`target_host` = inventory hostname) so EDA hits the webhook, **or** skip SQS and use the AO manual trigger.
+
+**Inside AO**
+
+3. Confirm the run starts at **Manual Troubleshooting Start** or **SQS Troubleshooting Event** (not at inject).
 4. Confirm OpenFlake incident opened after evidence collection.
-5. Expand the Bedrock plan step - show `selected_template` + `confidence`.
-6. Approve - golden config runs - validate - close summary - OpenFlake resolved.
+5. Expand Bedrock Plan Remediation - show `selected_template` + `confidence`.
+6. **Approved take:** approve → golden config → validate → Bedrock close summary → OpenFlake resolved.
+7. **Rejected take:** reject → Bedrock Rejection Note → OpenFlake update (ticket escalated, host unchanged).
 
 ## Webhook payload
 
