@@ -1,0 +1,71 @@
+---
+# Open an OpenFlake incident after evidence collection.
+# Extra vars from AO: host, summary, severity, issue_id, evidence_summary (optional)
+
+- name: Open OpenFlake incident for Bedrock troubleshooting
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    incident_host: "{{ host | default(analyzed_host | default('unknown-host')) }}"
+    incident_summary: "{{ summary | default('Automated troubleshooting in progress') }}"
+    incident_severity: "{{ severity | default('2') }}"
+    incident_issue_id: "{{ issue_id | default('n/a') }}"
+
+  tasks:
+    - name: Resolve OpenFlake connection
+      ansible.builtin.include_tasks: tasks/openflake_resolve_vars.yml
+
+    - name: Create OpenFlake incident
+      ansible.builtin.uri:
+        url: "{{ openflake_url }}{{ openflake_api_prefix }}/table/incident"
+        method: POST
+        user: "{{ openflake_user }}"
+        password: "{{ openflake_pass }}"
+        force_basic_auth: true
+        validate_certs: "{{ openflake_verify_certs | default(true) | bool }}"
+        headers:
+          Content-Type: application/json
+          Accept: application/json
+        body_format: json
+        body:
+          short_description: "Bedrock troubleshooting - {{ incident_host }} - {{ incident_summary | truncate(80) }}"
+          description: |
+            Automated troubleshooting started by automation orchestrator.
+
+            Issue ID: {{ incident_issue_id }}
+            Host: {{ incident_host }}
+            Summary: {{ incident_summary }}
+            Severity: {{ incident_severity }}
+            Source event: AWS SQS / EDA
+
+            Status: collecting evidence / investigating.
+            {{ evidence_summary | default('') }}
+          category: Software
+          impact: "{{ incident_severity | string }}"
+          urgency: "{{ incident_severity | string }}"
+          state: "{{ '2' | string }}"
+          work_notes: >-
+            [AO] Incident opened after host evidence collection.
+            Host={{ incident_host }} issue_id={{ incident_issue_id }}.
+            Troubleshooting with AWS Bedrock agent next.
+        status_code: [200, 201]
+      register: openflake_inc_result
+
+    - name: Set incident facts
+      ansible.builtin.set_fact:
+        incident_number: "{{ openflake_inc_result.json.result.number }}"
+        incident_sys_id: "{{ openflake_inc_result.json.result.sys_id }}"
+
+    - name: Publish incident artifacts for downstream AO steps
+      ansible.builtin.set_stats:
+        data:
+          openflake_incident_number: "{{ incident_number }}"
+          openflake_incident_sys_id: "{{ incident_sys_id }}"
+          openflake_incident_url: "{{ openflake_url }}/incidents/{{ incident_sys_id }}"
+        per_host: false
+        aggregate: false
+
+    - name: Show created incident
+      ansible.builtin.debug:
+        msg: "OpenFlake incident {{ incident_number }} - {{ openflake_url }}/incidents/{{ incident_sys_id }}"

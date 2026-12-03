@@ -1,0 +1,9 @@
+{
+  "issue_id": "demo-bedrock-001",
+  "host": "rhel10-demo",
+  "summary": "Unknown service degradation - automated troubleshooting requested",
+  "severity": "high",
+  "source": "manual-demo",
+  "service": "nginx",
+  "requested_action": "bedrock_troubleshoot"
+}

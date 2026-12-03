@@ -391,6 +391,46 @@ kernel-compliance:
       description: Posts kernel compliance results to Mattermost.
       runs_on: localhost (Mattermost API)
 
+aws-bedrock-automated-troubleshooting:
+  status: coming-soon
+  items:
+    - name: inject_nginx_fault.yml
+      path: aws-bedrock-automated-troubleshooting/playbooks/inject_nginx_fault.yml
+      description: Breaks nginx configuration on the RHEL 10 demo host so the troubleshooting loop is repeatable.
+      runs_on: RHEL 10 target host
+    - name: setup_sqs_queue.yml
+      path: aws-bedrock-automated-troubleshooting/playbooks/setup_sqs_queue.yml
+      description: Creates the AWS SQS queue for Bedrock troubleshooting events (one-time per account/region).
+      runs_on: localhost (AWS API)
+    - name: publish_troubleshooting_event.yml
+      path: aws-bedrock-automated-troubleshooting/playbooks/publish_troubleshooting_event.yml
+      description: Publishes a demo troubleshooting JSON payload to SQS to simulate an alert integration.
+      runs_on: localhost (AWS API)
+    - name: post_ao_webhook.yml
+      path: aws-bedrock-automated-troubleshooting/playbooks/post_ao_webhook.yml
+      description: POSTs the SQS event payload to the automation orchestrator webhook (launched by the EDA rulebook).
+      runs_on: localhost
+    - name: gather_host_evidence.yml
+      path: aws-bedrock-automated-troubleshooting/playbooks/gather_host_evidence.yml
+      description: Collects nginx service state, config, journal snippets, and HTTP probe results as AO artifacts.
+      runs_on: RHEL 10 target host
+    - name: openflake_open_incident.yml
+      path: aws-bedrock-automated-troubleshooting/playbooks/openflake_open_incident.yml
+      description: Creates an OpenFlake incident after evidence collection and publishes the incident number/sys_id.
+      runs_on: localhost (OpenFlake API)
+    - name: openflake_update_incident.yml
+      path: aws-bedrock-automated-troubleshooting/playbooks/openflake_update_incident.yml
+      description: Appends work notes and optionally resolves the OpenFlake incident (waiting approval / close-out).
+      runs_on: localhost (OpenFlake API)
+    - name: nginx_golden_config.yml
+      path: aws-bedrock-automated-troubleshooting/playbooks/nginx_golden_config.yml
+      description: Applies the desired-state nginx golden configuration, reloads the service, and probes /health.
+      runs_on: RHEL 10 target host
+    - name: validate_service_healthy.yml
+      path: aws-bedrock-automated-troubleshooting/playbooks/validate_service_healthy.yml
+      description: Confirms nginx -t succeeds and /health returns ok after remediation.
+      runs_on: RHEL 10 target host
+
 event-driven-xsos-rca:
   status: active
   items:

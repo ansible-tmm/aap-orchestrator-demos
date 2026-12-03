@@ -1,0 +1,58 @@
+---
+# Update OpenFlake incident work notes (and optional state).
+# Extra vars:
+#   openflake_incident_sys_id (or incident_sys_id)
+#   work_note_text (required)
+#   incident_state (optional - e.g. 2=In Progress, 6=Resolved)
+#   close_code / close_notes (optional when resolving)
+
+- name: Update OpenFlake incident for Bedrock troubleshooting
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    _sys_id: "{{ openflake_incident_sys_id | default(incident_sys_id | default('')) }}"
+    _work_note: "{{ work_note_text | default(ai_summary | default('AO update')) }}"
+
+  tasks:
+    - name: Require incident sys_id
+      ansible.builtin.assert:
+        that:
+          - (_sys_id | length) > 0
+        fail_msg: Pass openflake_incident_sys_id (or incident_sys_id) from the open-incident step artifacts.
+
+    - name: Resolve OpenFlake connection
+      ansible.builtin.include_tasks: tasks/openflake_resolve_vars.yml
+
+    - name: Look up current incident work notes
+      ansible.builtin.uri:
+        url: "{{ openflake_url }}{{ openflake_api_prefix }}/table/incident/{{ _sys_id }}?sysparm_fields=sys_id,number,state,work_notes"
+        method: GET
+        user: "{{ openflake_user }}"
+        password: "{{ openflake_pass }}"
+        force_basic_auth: true
+        validate_certs: "{{ openflake_verify_certs | default(true) | bool }}"
+        headers:
+          Accept: application/json
+        status_code: 200
+      register: openflake_get
+
+    - name: Set patch context
+      ansible.builtin.set_fact:
+        openflake_sys_id: "{{ _sys_id }}"
+        openflake_existing_work_notes: "{{ openflake_get.json.result.work_notes | default('', true) }}"
+        openflake_work_note_text: "{{ _work_note }}"
+        openflake_patch_extra: >-
+          {{
+            {}
+            | combine({'state': (incident_state | string)} if (incident_state is defined and (incident_state | string | length) > 0) else {})
+            | combine({'close_code': close_code} if (close_code is defined and (close_code | length) > 0) else {})
+            | combine({'close_notes': close_notes} if (close_notes is defined and (close_notes | length) > 0) else {})
+          }}
+
+    - name: Patch incident
+      ansible.builtin.include_tasks: tasks/openflake_patch_incident.yml
+
+    - name: Show update result
+      ansible.builtin.debug:
+        msg: "Updated OpenFlake incident {{ openflake_get.json.result.number | default(_sys_id) }}"

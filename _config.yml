@@ -19,6 +19,8 @@ exclude:
   - risk-based-routing/
   - proactive-assessment/
   - event-driven-xsos-rca/
+  - aws-bedrock-automated-troubleshooting/
+  - infrastructure/
   - ai-incident-triage/
   - multi-service-correlation/
   - disk-utilization/

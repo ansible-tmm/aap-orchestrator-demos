@@ -1,0 +1,35 @@
+---
+# Verify Bedrock model access for the lab AWS account/region.
+# Does not create VPC endpoints; focuses on IAM/model readiness for demos.
+
+- name: Provision / verify AWS Bedrock model access
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    aws_region: "{{ aws_region | default('us-east-1') }}"
+    aws_profile: "{{ aws_profile | default(lookup('env', 'AWS_PROFILE'), true) | default('saml', true) }}"
+    bedrock_model_id: "{{ bedrock_model_id | default('anthropic.claude-3-5-sonnet-20241022-v2:0') }}"
+
+  tasks:
+    - name: List Bedrock foundation models (sanity check)
+      ansible.builtin.command:
+        cmd: >-
+          python3 -c "import boto3, json, os; p=os.environ.pop('AWS_PROFILE', None); p=None if os.environ.get('AWS_ACCESS_KEY_ID') else p; s=boto3.Session(profile_name=p) if p else boto3.Session();
+          c=s.client('bedrock', region_name=os.environ['AWS_DEFAULT_REGION']);
+          models=c.list_foundation_models().get('modelSummaries', []);
+          print(json.dumps({'count': len(models), 'sample': [m.get('modelId') for m in models[:8]]}))"
+      register: bedrock_list
+      changed_when: false
+      environment:
+        AWS_PROFILE: "{{ aws_profile }}"
+        AWS_DEFAULT_REGION: "{{ aws_region }}"
+
+    - name: Show Bedrock access summary
+      ansible.builtin.debug:
+        msg:
+          - "Region: {{ aws_region }}"
+          - "Preferred model id: {{ bedrock_model_id }}"
+          - "{{ bedrock_list.stdout }}"
+          - "Next: run provision_bedrock_inference_endpoint.yml on a host with Podman."
+          - "Ensure the IAM principal can bedrock:InvokeModel for {{ bedrock_model_id }}."

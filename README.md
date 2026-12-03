@@ -34,6 +34,7 @@ Automation orchestrator is the workflow engine in AAP for visual, multi-step aut
 | [AI Incident Triage](ai-incident-triage/) | Coming soon | AI-assisted incident response |
 | [Multi-Service Correlation](multi-service-correlation/) | **Active** | Correlate alerts across services before remediation |
 | [Event-Driven xSOS RCA](event-driven-xsos-rca/) | In progress | SQS → EDA → xSOS analysis for unknown issues |
+| [AWS Bedrock Automated Troubleshooting](aws-bedrock-automated-troubleshooting/) | Coming soon | SQS → Bedrock agent + AAP MCP → approved golden-config fix (nginx scenario) |
 
 | [Backup Result Routing](backup-management/) | **Active** | Switch on backup_result - verify, retry partial, escalate failed, or log skipped |
 | [RHEL Subscription Routing](subscription-management/) | **Active** | Switch on subscription state - log, renew, register, or attach |
@@ -54,6 +55,8 @@ See the [demo marketplace](https://ansible-tmm.github.io/aap-orchestrator-demos/
 | [zero-day-response/](zero-day-response/) | Zero-day response - contain before the fix, patch where it exists, prove it |
 | [disk-utilization/](disk-utilization/) | Proportional disk remediation with switch routing |
 | [event-driven-xsos-rca/](event-driven-xsos-rca/) | SQS → EDA → xSOS RCA for unknown issues |
+| [aws-bedrock-automated-troubleshooting/](aws-bedrock-automated-troubleshooting/) | Bedrock-led SQS troubleshooting with OpenFlake + golden nginx fix |
+| [infrastructure/aws-bedrock/](infrastructure/aws-bedrock/) | Bedrock access + LiteLLM inference endpoint (demo prerequisite) |
 | [ai-incident-triage/](ai-incident-triage/) | AI-assisted incident response |
 | [multi-service-correlation/](multi-service-correlation/) | Multi-alert correlation before remediation |
 | [service-health/](service-health/) | Service state check → four remediation paths |

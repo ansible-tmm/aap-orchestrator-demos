@@ -1,0 +1,37 @@
+---
+- name: Validate nginx service is healthy after remediation
+  hosts: "{{ target_hosts | default('all') }}"
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Run nginx -t
+      ansible.builtin.command:
+        cmd: nginx -t
+      register: nginx_test
+      changed_when: false
+
+    - name: Ensure nginx is running
+      ansible.builtin.service:
+        name: nginx
+        state: started
+
+    - name: Probe /health
+      ansible.builtin.uri:
+        url: http://127.0.0.1/health
+        return_content: true
+        status_code: 200
+      register: health
+
+    - name: Publish validation artifacts
+      ansible.builtin.set_stats:
+        data:
+          validation_passed: true
+          health_body: "{{ health.content | default('') | trim }}"
+          analyzed_host: "{{ inventory_hostname }}"
+        per_host: false
+        aggregate: false
+      run_once: true
+
+    - name: Show validation summary
+      ansible.builtin.debug:
+        msg: "nginx healthy on {{ inventory_hostname }} - {{ health.content | default('') | trim }}"

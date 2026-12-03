@@ -1,0 +1,40 @@
+---
+# PATCH an incident work note (and optional extra fields).
+# OpenFlake replaces work_notes on write - callers must pass full accumulated text.
+#
+# Requires: openflake_url, openflake_user, openflake_pass, openflake_api_prefix,
+#           openflake_sys_id, openflake_work_note_text
+# Optional: openflake_existing_work_notes, openflake_patch_extra (dict)
+
+- name: Build appended work notes value
+  ansible.builtin.set_fact:
+    openflake_work_notes_value: |-
+      {% if (openflake_existing_work_notes | default('', true) | length) > 0 %}{{ openflake_existing_work_notes }}
+
+      {% endif %}{{ openflake_work_note_text }}
+
+- name: Build OpenFlake incident patch payload
+  ansible.builtin.set_fact:
+    openflake_payload: "{{ {'work_notes': openflake_work_notes_value | string} | combine(openflake_patch_extra | default({})) }}"
+
+- name: Update OpenFlake incident
+  ansible.builtin.uri:
+    url: "{{ openflake_url }}{{ openflake_api_prefix }}/table/incident/{{ openflake_sys_id }}"
+    method: PATCH
+    user: "{{ openflake_user }}"
+    password: "{{ openflake_pass }}"
+    force_basic_auth: true
+    validate_certs: "{{ openflake_verify_certs | default(true) | bool }}"
+    headers:
+      Content-Type: application/json
+      Accept: application/json
+    body_format: json
+    body: "{{ openflake_payload }}"
+    status_code: 200
+  register: openflake_update
+  delegate_to: localhost
+  become: false
+
+- name: Refresh cached work notes after successful patch
+  ansible.builtin.set_fact:
+    openflake_existing_work_notes: "{{ openflake_work_notes_value | string }}"

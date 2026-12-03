@@ -1,0 +1,86 @@
+---
+# Break nginx configuration on the target host so the troubleshooting demo
+# is repeatable. Pair with publish_troubleshooting_event.yml after inject.
+
+- name: Inject nginx configuration fault (demo)
+  hosts: "{{ target_hosts | default('all') }}"
+  become: true
+  gather_facts: true
+  vars:
+    nginx_conf_path: "{{ nginx_conf_path | default('/etc/nginx/nginx.conf') }}"
+    nginx_backup_path: "{{ nginx_backup_path | default('/etc/nginx/nginx.conf.bedrock-demo.bak') }}"
+
+  tasks:
+    - name: Ensure nginx is installed
+      ansible.builtin.package:
+        name: nginx
+        state: present
+
+    - name: Backup current nginx.conf when backup is missing
+      ansible.builtin.copy:
+        src: "{{ nginx_conf_path }}"
+        dest: "{{ nginx_backup_path }}"
+        remote_src: true
+        mode: "0644"
+        force: false
+
+    - name: Write intentionally broken nginx configuration
+      ansible.builtin.copy:
+        dest: "{{ nginx_conf_path }}"
+        mode: "0644"
+        content: |
+          # INTENTIONALLY BROKEN - AWS Bedrock Automated Troubleshooting demo
+          # Missing closing brace and invalid directive for demo inject.
+          user nginx;
+          worker_processes auto;
+          error_log /var/log/nginx/error.log;
+          pid /run/nginx.pid;
+
+          events {
+              worker_connections 1024;
+
+          http {
+              # typo: invalid_directive forces config test failure
+              invalid_directive_on;
+              server {
+                  listen 80;
+                  server_name _;
+                  root /usr/share/nginx/html;
+                  location / {
+                      try_files $uri $uri/ =404;
+                  }
+              }
+          }
+
+    - name: Attempt nginx config test (expect failure)
+      ansible.builtin.command:
+        cmd: nginx -t
+      register: nginx_test
+      failed_when: false
+      changed_when: false
+
+    - name: Stop nginx so the service appears unhealthy
+      ansible.builtin.service:
+        name: nginx
+        state: stopped
+      failed_when: false
+
+    - name: Publish inject artifacts for AO / presenter
+      ansible.builtin.set_stats:
+        data:
+          fault_injected: true
+          fault_type: nginx_config_syntax
+          nginx_conf_path: "{{ nginx_conf_path }}"
+          nginx_test_rc: "{{ nginx_test.rc }}"
+          nginx_test_stderr: "{{ nginx_test.stderr | default('') | truncate(500) }}"
+          analyzed_host: "{{ inventory_hostname }}"
+        per_host: false
+        aggregate: false
+      run_once: true
+
+    - name: Show inject summary
+      ansible.builtin.debug:
+        msg:
+          - "Injected nginx config fault on {{ inventory_hostname }}"
+          - "nginx -t rc={{ nginx_test.rc }} (non-zero expected)"
+          - "Next: run Bedrock Demo - Publish Troubleshooting Event"

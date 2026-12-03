@@ -1,0 +1,33 @@
+---
+# Local browsing copy. AAP discovers rulebooks from extensions/eda/rulebooks/.
+- name: AWS Bedrock Automated Troubleshooting
+  hosts: localhost
+  sources:
+    - name: bedrock_troubleshooting_sqs
+      amazon.aws.aws_sqs_queue:
+        region: "{{ aws_region | default('us-east-1') }}"
+        name: "{{ bedrock_event_queue_name | default('aap-bedrock-troubleshooting') }}"
+        delay_seconds: 5
+  rules:
+    - name: Trigger AO Bedrock troubleshooting workflow
+      condition: >-
+        event.body is defined
+        and event.body.requested_action is defined
+        and event.body.requested_action == "bedrock_troubleshoot"
+      action:
+        run_job_template:
+          name: Bedrock Demo - Post AO Webhook
+          organization: Default
+          job_args:
+            extra_vars:
+              issue_id: "{{ event.body.issue_id }}"
+              host: "{{ event.body.host }}"
+              summary: "{{ event.body.summary }}"
+              severity: "{{ event.body.severity | default('unknown') }}"
+              source: "{{ event.body.source | default('eda-sqs') }}"
+              service: "{{ event.body.service | default('nginx') }}"
+              requested_action: "{{ event.body.requested_action }}"
+              ao_webhook_url: "{{ ao_webhook_url }}"
+              ao_webhook_validate_certs: "{{ ao_webhook_validate_certs | default(false) }}"
+              ao_webhook_client_id: "{{ ao_webhook_client_id }}"
+              ao_webhook_client_secret: "{{ ao_webhook_client_secret }}"
