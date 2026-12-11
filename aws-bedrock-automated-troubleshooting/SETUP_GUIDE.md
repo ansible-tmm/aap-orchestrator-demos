@@ -54,11 +54,12 @@ Follow [eda/SETUP_EDA.md](eda/SETUP_EDA.md).
 
 **Inside AO**
 
-3. Confirm the run starts at **Manual Troubleshooting Start** or **SQS Troubleshooting Event** (not at inject).
-4. Confirm OpenFlake incident opened after evidence collection.
+3. Confirm the imported workflow shows **both** triggers: **Manual Troubleshooting Start** and **SQS Troubleshooting Event**.
+4. Confirm the run starts at one of those triggers (not at inject).
 5. Expand Bedrock Plan Remediation - show `selected_template` + `confidence`.
-6. **Approved take:** approve → golden config → validate → Bedrock close summary → OpenFlake resolved.
-7. **Rejected take:** reject → Bedrock Rejection Note → OpenFlake update (ticket escalated, host unchanged).
+6. Confirm OpenFlake opens **after** that plan, with analysis + recommended JT in the incident body.
+7. **Approved take:** approve → golden config → validate → Bedrock close summary → **Close OpenFlake** JT.
+8. **Rejected take:** reject → Bedrock Rejection Note → OpenFlake update (ticket escalated, host unchanged).
 
 ## Webhook payload
 

@@ -279,16 +279,18 @@
   workflow_json: aws-bedrock-automated-troubleshooting/ao/aws-bedrock-automated-troubleshooting.json
   workflow_mermaid: |
     flowchart LR
-      A@{ img: "__ASSET__/assets/icons/manual-trigger.png", label: "Manual or SQS webhook", pos: "b", h: 96, constraint: "on" } --> B@{ img: "__ASSET__/assets/icons/launch-aap-job-template.png", label: "Gather evidence", pos: "b", h: 96, constraint: "on" }
-      B --> C@{ img: "__ASSET__/assets/icons/launch-aap-job-template.png", label: "Open OpenFlake", pos: "b", h: 96, constraint: "on" }
-      C --> D@{ img: "__ASSET__/assets/icons/task-agent.png", label: "Bedrock plan + MCP", pos: "b", h: 96, constraint: "on" }
+      A1@{ img: "__ASSET__/assets/icons/manual-trigger.png", label: "Manual trigger", pos: "b", h: 96, constraint: "on" } --> B@{ img: "__ASSET__/assets/icons/launch-aap-job-template.png", label: "Gather evidence", pos: "b", h: 96, constraint: "on" }
+      A2@{ img: "__ASSET__/assets/icons/glossary/webhook-trigger.svg", label: "SQS webhook", pos: "b", h: 96, constraint: "on" } --> B
+      B --> C@{ img: "__ASSET__/assets/icons/task-agent.png", label: "Bedrock plan + MCP", pos: "b", h: 96, constraint: "on" }
+      C --> D@{ img: "__ASSET__/assets/icons/launch-aap-job-template.png", label: "Open OpenFlake", pos: "b", h: 96, constraint: "on" }
       D --> E@{ img: "__ASSET__/assets/icons/approval-node.png", label: "Approve fix", pos: "b", h: 96, constraint: "on" }
       E -->|Approved| F@{ img: "__ASSET__/assets/icons/launch-aap-job-template.png", label: "Golden config JT", pos: "b", h: 96, constraint: "on" }
       F --> G@{ img: "__ASSET__/assets/icons/task-agent.png", label: "Bedrock close summary", pos: "b", h: 96, constraint: "on" }
-      E -->|Rejected| H@{ img: "__ASSET__/assets/icons/task-agent.png", label: "Bedrock rejection note", pos: "b", h: 96, constraint: "on" }
-      H --> I@{ img: "__ASSET__/assets/icons/launch-aap-job-template.png", label: "Update OpenFlake", pos: "b", h: 96, constraint: "on" }
+      G --> H@{ img: "__ASSET__/assets/icons/launch-aap-job-template.png", label: "Close OpenFlake", pos: "b", h: 96, constraint: "on" }
+      E -->|Rejected| I@{ img: "__ASSET__/assets/icons/task-agent.png", label: "Bedrock rejection note", pos: "b", h: 96, constraint: "on" }
+      I --> J@{ img: "__ASSET__/assets/icons/launch-aap-job-template.png", label: "Update OpenFlake", pos: "b", h: 96, constraint: "on" }
       classDef noBorder fill:transparent,stroke:transparent
-      class A,B,C,D,E,F,G,H,I noBorder
+      class A1,A2,B,C,D,E,F,G,H,I,J noBorder
 
 - slug: ticket-enrichment
   title: Ticket Enrichment

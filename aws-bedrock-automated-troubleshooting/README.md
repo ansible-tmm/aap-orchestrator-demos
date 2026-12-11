@@ -4,7 +4,7 @@
 
 **Outside automation orchestrator (human setup):** inject a broken **nginx** config on **RHEL 10** (AAP JT or by hand). That failure is what monitoring/SQS (or a manual AO start) reacts to.
 
-**Inside AO:** manual survey **or** SQS/EDA webhook → gather evidence → OpenFlake → Bedrock plan (+ AAP MCP) → approval. Approved path remediates and closes with a Bedrock summary; rejected path branches to a Bedrock rejection note on the ticket (no host changes).
+**Inside AO:** two triggers (manual survey **and** SQS/EDA webhook) → gather evidence → Bedrock plan (+ AAP MCP) → **open OpenFlake with that AI plan** → approval. Approved path remediates, Bedrock writes a close summary, then AAP **closes OpenFlake**; rejected path branches to a Bedrock rejection note on the ticket (no host changes).
 
 ## Flow
 
@@ -13,11 +13,12 @@ Outside AO:
   Inject nginx fault (AAP JT or manual) → SQS event (optional if using manual AO trigger)
 
 Inside AO:
-  Manual trigger  OR  SQS/EDA webhook
-    → Gather evidence → Open OpenFlake incident
-    → Bedrock agent (+ AAP MCP) → Update OpenFlake (waiting approval)
+  Manual trigger  AND/OR  SQS/EDA webhook  (two entry points)
+    → Gather evidence
+    → Bedrock agent (+ AAP MCP)
+    → Open OpenFlake incident (evidence + AI analysis + recommended JT)
     → Human approval
-         ├── Approved → Golden config JT → Validate → Bedrock close summary → Resolve OpenFlake
+         ├── Approved → Golden config JT → Validate → Bedrock close summary → Close OpenFlake
          └── Rejected → Bedrock rejection note → Update OpenFlake (escalate, no remediations)
 ```
 

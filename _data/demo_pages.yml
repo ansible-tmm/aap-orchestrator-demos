@@ -307,7 +307,7 @@ kernel-compliance:
       - [eol, Flag for migration planning]
 
 aws-bedrock-automated-troubleshooting:
-  description: Outside automation orchestrator, a presenter injects a broken nginx config on RHEL 10 (AAP JT or manually) so monitoring/SQS can fire. The AO workflow itself starts from a manual survey or an SQS/EDA webhook. It gathers host evidence, opens an OpenFlake incident, and a Bedrock-backed Task agent uses AAP MCP to recommend the golden-config job template. Approved path remediates and closes with a Bedrock summary; rejected path branches to a Bedrock rejection note on the ticket. Bedrock inference is provisioned by separate Infrastructure job templates - not LiteMaaS.
+  description: Outside automation orchestrator, a presenter injects a broken nginx config on RHEL 10 (AAP JT or manually) so monitoring/SQS can fire. The AO workflow itself has two entry points - a manual survey and an SQS/EDA webhook. It gathers host evidence, then a Bedrock-backed Task agent uses AAP MCP to recommend the golden-config job template. An OpenFlake incident is opened with that AI analysis and plan before human approval. Approved path remediates, Bedrock writes a close summary, and AAP closes OpenFlake; rejected path branches to a Bedrock rejection note on the ticket. Bedrock inference is provisioned by separate Infrastructure job templates - not LiteMaaS.
   ao_building_blocks:
     - manual_trigger
     - webhook_trigger
@@ -317,27 +317,28 @@ aws-bedrock-automated-troubleshooting:
     - mcp_integration
   why_it_matters:
     - Shows AWS Bedrock as the reasoning plane for AO Task agents instead of the default LiteMaaS path.
-    - Keeps fault injection outside the canvas - AO owns triage, approval, and remediation branching.
+    - Ticket opens after AI planning so OpenFlake already has the diagnosis and recommended JT.
     - Approval reject path still uses Bedrock to enrich the OpenFlake ticket for the human follow-up story.
   bullets:
     - Outside AO - inject-fault JT (or manual break) then SQS publish / EDA, or start AO with the manual trigger
-    - AO starts from Manual Troubleshooting Start or SQS webhook path bedrock-automated-troubleshooting
+    - Two AO triggers - Manual Troubleshooting Start and SQS webhook path bedrock-automated-troubleshooting
     - Bedrock agent returns selected_template, confidence, risk_level, analysis, recommendation
-    - Approved branch - golden config, validate, Bedrock close summary, resolve OpenFlake
+    - OpenFlake incident opened after Bedrock plan with evidence + AI recommendation baked in
+    - Approved branch - golden config, validate, Bedrock close summary, Close OpenFlake JT
     - Rejected branch - Bedrock rejection note agent, then OpenFlake update (no host changes)
     - Separate Infrastructure JTs provision Bedrock access and a LiteLLM inference endpoint for AO
   demo_ideas:
-    - Show inject + SQS as the human setup, then switch to the AO canvas at the webhook/manual trigger
-    - Approve path for the happy remediation; reject path to show Bedrock writing the escalation note
-    - Compare Bedrock plan confidence to the cert-lifecycle agent story
+    - Show inject + SQS as the human setup, then switch to the AO canvas and point at both triggers
+    - Open the new OpenFlake incident and show the Bedrock plan already in the description
+    - Approve path for remediation + close; reject path for AI escalation note
   presenter_notes:
-    lede: Inject is outside AO. The canvas starts at manual or SQS webhook. Provision Bedrock infra first; nginx is only the scenario.
+    lede: Inject is outside AO. Canvas has two triggers (manual + SQS). OpenFlake opens after Bedrock plans. Provision Bedrock infra first; nginx is only the scenario.
     steps:
       - "<strong>Prereq.</strong> Run the Infrastructure Bedrock access + inference endpoint JTs and bind the printed AO AI credential on the Bedrock agent steps (not LiteMaaS)."
       - "<strong>Outside AO - inject.</strong> Launch <strong>Bedrock Demo - Inject Nginx Fault</strong> (or break nginx by hand) on the RHEL 10 host."
-      - "<strong>Outside AO - signal.</strong> Publish to SQS (<strong>Bedrock Demo - Publish Troubleshooting Event</strong>) so EDA hits the webhook, <em>or</em> start the workflow with the manual trigger survey."
-      - "<strong>AO canvas.</strong> Gather evidence → OpenFlake incident → Bedrock plan (show <code>selected_template</code> + confidence)."
-      - "<strong>Approved path.</strong> Approve → golden config → validate → Bedrock close summary → resolve OpenFlake."
+      - "<strong>Outside AO - signal.</strong> Publish to SQS (<strong>Bedrock Demo - Publish Troubleshooting Event</strong>) so EDA hits the webhook, <em>or</em> start with the manual trigger survey."
+      - "<strong>AO canvas.</strong> Confirm both triggers exist. Gather evidence → Bedrock plan (show <code>selected_template</code> + confidence) → OpenFlake opens with that plan."
+      - "<strong>Approved path.</strong> Approve → golden config → validate → Bedrock close summary → <strong>Close OpenFlake</strong> JT."
       - "<strong>Rejected path (second take).</strong> Reject → Bedrock rejection note → OpenFlake update with no remediation."
 
 event-driven-xsos-rca:
