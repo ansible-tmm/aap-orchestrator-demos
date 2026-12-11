@@ -21,8 +21,8 @@
             },
             "host": {
               "type": "string",
-              "default": "rhel10-demo",
-              "description": "Inventory hostname / limit for evidence and remediation"
+              "default": "aws-rhel10",
+              "description": "Inventory hostname / limit (APD Deploy Cloud Stack host)"
             },
             "summary": {
               "type": "string",

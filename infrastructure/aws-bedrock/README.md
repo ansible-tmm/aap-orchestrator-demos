@@ -1,6 +1,6 @@
 # AWS Bedrock infrastructure (demo prerequisite)
 
-These playbooks are **not** on the AWS Bedrock Automated Troubleshooting marketplace card. Run them once per lab before binding AO Task agent credentials.
+These playbooks are **not** on the AWS Bedrock Automated Troubleshooting marketplace card. In Ansible Product Demos they are the **Setup Bedrock** installable (piece #1). Run them once per lab before binding AO Task agent credentials.
 
 ## Job templates to create
 

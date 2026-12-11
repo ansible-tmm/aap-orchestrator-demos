@@ -396,8 +396,8 @@ aws-bedrock-automated-troubleshooting:
   items:
     - name: inject_nginx_fault.yml
       path: aws-bedrock-automated-troubleshooting/playbooks/inject_nginx_fault.yml
-      description: Breaks nginx configuration on the RHEL 10 demo host so the troubleshooting loop is repeatable.
-      runs_on: RHEL 10 target host
+      description: Breaks nginx configuration on aws-rhel10 (APD Deploy Cloud Stack) so the troubleshooting loop is repeatable.
+      runs_on: aws-rhel10
     - name: setup_sqs_queue.yml
       path: aws-bedrock-automated-troubleshooting/playbooks/setup_sqs_queue.yml
       description: Creates the AWS SQS queue for Bedrock troubleshooting events (one-time per account/region).
@@ -413,7 +413,7 @@ aws-bedrock-automated-troubleshooting:
     - name: gather_host_evidence.yml
       path: aws-bedrock-automated-troubleshooting/playbooks/gather_host_evidence.yml
       description: Collects nginx service state, config, journal snippets, and HTTP probe results as AO artifacts.
-      runs_on: RHEL 10 target host
+      runs_on: aws-rhel10
     - name: openflake_open_incident.yml
       path: aws-bedrock-automated-troubleshooting/playbooks/openflake_open_incident.yml
       description: Creates an OpenFlake incident after evidence collection and publishes the incident number/sys_id.
@@ -425,11 +425,11 @@ aws-bedrock-automated-troubleshooting:
     - name: nginx_golden_config.yml
       path: aws-bedrock-automated-troubleshooting/playbooks/nginx_golden_config.yml
       description: Applies the desired-state nginx golden configuration, reloads the service, and probes /health.
-      runs_on: RHEL 10 target host
+      runs_on: aws-rhel10
     - name: validate_service_healthy.yml
       path: aws-bedrock-automated-troubleshooting/playbooks/validate_service_healthy.yml
       description: Confirms nginx -t succeeds and /health returns ok after remediation.
-      runs_on: RHEL 10 target host
+      runs_on: aws-rhel10
 
 event-driven-xsos-rca:
   status: active

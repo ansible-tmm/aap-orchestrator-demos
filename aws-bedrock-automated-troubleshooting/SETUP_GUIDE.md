@@ -6,10 +6,19 @@
 |---|---|
 | AAP 2.7+ with automation orchestrator | Workflow + job templates |
 | AAP MCP reachable from AO | Agent discovers job templates |
-| RHEL 10 demo host | nginx fault + golden config target |
+| APD Deploy Cloud Stack | Provides inventory host **`aws-rhel10`** ([docs](https://ansible.github.io/product-demos/demos/deploy-cloud-stack/)) |
 | AWS credentials | SQS + Bedrock |
 | OpenFlake | Incident create/update/resolve |
 | Bedrock inference endpoint | AO AI credential (not LiteMaaS) |
+
+## APD install surface (four pieces)
+
+Seed / document these as separate installables in Ansible Product Demos:
+
+1. **Setup Bedrock** - Infrastructure JTs under `infrastructure/aws-bedrock/` (access + inference endpoint).
+2. **Setup SQS + monitoring** - `setup_sqs_queue.yml` plus EDA rulebook / post-webhook JT ([eda/SETUP_EDA.md](eda/SETUP_EDA.md)).
+3. **Inject nginx fault** - `inject_nginx_fault.yml` limited to **`aws-rhel10`** (presenter button, outside AO).
+4. **Main demo** - AO workflow JSON + gather / OpenFlake / golden / validate job templates.
 
 ## 1. Bedrock infra (once per lab)
 
@@ -24,7 +33,7 @@ Sync this repository (or the `aws-bedrock-automated-troubleshooting/` subtree) i
 
 Attach:
 
-- Machine credential + inventory limit for host-targeted JTs
+- Machine credential + inventory; default / survey limit **`aws-rhel10`** for host-targeted JTs
 - AWS credential for SQS playbooks
 - OpenFlake credential for incident playbooks
 - Prompt on launch / extra vars as needed for AO expressions
@@ -49,8 +58,8 @@ Follow [eda/SETUP_EDA.md](eda/SETUP_EDA.md).
 
 **Outside AO**
 
-1. **Inject** - launch Bedrock Demo - Inject Nginx Fault against the RHEL 10 host (or break nginx by hand).
-2. **Signal** - either publish Bedrock Demo - Publish Troubleshooting Event (`target_host` = inventory hostname) so EDA hits the webhook, **or** skip SQS and use the AO manual trigger.
+1. **Inject** - launch Bedrock Demo - Inject Nginx Fault against **`aws-rhel10`** (or break nginx by hand).
+2. **Signal** - either publish Bedrock Demo - Publish Troubleshooting Event (`target_host` = `aws-rhel10`) so EDA hits the webhook, **or** skip SQS and use the AO manual trigger (same default host).
 
 **Inside AO**
 
@@ -63,4 +72,4 @@ Follow [eda/SETUP_EDA.md](eda/SETUP_EDA.md).
 
 ## Webhook payload
 
-See [`test/sample_event.json`](test/sample_event.json). `requested_action` must be `bedrock_troubleshoot`.
+See [`test/sample_event.json`](test/sample_event.json). Host defaults to **`aws-rhel10`**. `requested_action` must be `bedrock_troubleshoot`.
