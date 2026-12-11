@@ -307,7 +307,7 @@ kernel-compliance:
       - [eol, Flag for migration planning]
 
 aws-bedrock-automated-troubleshooting:
-  description: Outside automation orchestrator, a presenter injects a broken nginx config on RHEL 10 (AAP JT or manually) so monitoring/SQS can fire. The AO workflow itself has two entry points - a manual survey and an SQS/EDA webhook. It gathers host evidence, then a Bedrock-backed Task agent uses AAP MCP to recommend the golden-config job template. An OpenFlake incident is opened with that AI analysis and plan before human approval. Approved path remediates, Bedrock writes a close summary, and AAP closes OpenFlake; rejected path branches to a Bedrock rejection note on the ticket. Bedrock inference is provisioned by separate Infrastructure job templates - not LiteMaaS.
+  description: Outside automation orchestrator, a presenter injects a broken nginx config on APD cloud-stack host aws-rhel10 (AAP JT or manually) so monitoring/SQS can fire. Install surface for Ansible Product Demos is four pieces - Setup Bedrock, Setup SQS + monitoring, Inject nginx fault, and the main AO workflow plus its job templates. The AO workflow has two entry points - a manual survey and an SQS/EDA webhook. It gathers host evidence, then a Bedrock-backed Task agent uses AAP MCP to recommend the golden-config job template. An OpenFlake incident is opened with that AI analysis and plan before human approval. Approved path remediates, Bedrock writes a close summary, and AAP closes OpenFlake; rejected path branches to a Bedrock rejection note on the ticket. Bedrock inference is provisioned by separate Infrastructure job templates - not LiteMaaS.
   ao_building_blocks:
     - manual_trigger
     - webhook_trigger
@@ -326,17 +326,18 @@ aws-bedrock-automated-troubleshooting:
     - OpenFlake incident opened after Bedrock plan with evidence + AI recommendation baked in
     - Approved branch - golden config, validate, Bedrock close summary, Close OpenFlake JT
     - Rejected branch - Bedrock rejection note agent, then OpenFlake update (no host changes)
-    - Separate Infrastructure JTs provision Bedrock access and a LiteLLM inference endpoint for AO
+    - APD installables - Setup Bedrock, Setup SQS + monitoring, Inject nginx fault, main AO workflow + JTs
+    - Default target host aws-rhel10 from Deploy Cloud Stack
   demo_ideas:
     - Show inject + SQS as the human setup, then switch to the AO canvas and point at both triggers
     - Open the new OpenFlake incident and show the Bedrock plan already in the description
     - Approve path for remediation + close; reject path for AI escalation note
   presenter_notes:
-    lede: Inject is outside AO. Canvas has two triggers (manual + SQS). OpenFlake opens after Bedrock plans. Provision Bedrock infra first; nginx is only the scenario.
+    lede: Inject is outside AO. Canvas has two triggers (manual + SQS). OpenFlake opens after Bedrock plans. Default host is aws-rhel10. Provision Bedrock infra first; nginx is only the scenario.
     steps:
-      - "<strong>Prereq.</strong> Run the Infrastructure Bedrock access + inference endpoint JTs and bind the printed AO AI credential on the Bedrock agent steps (not LiteMaaS)."
-      - "<strong>Outside AO - inject.</strong> Launch <strong>Bedrock Demo - Inject Nginx Fault</strong> (or break nginx by hand) on the RHEL 10 host."
-      - "<strong>Outside AO - signal.</strong> Publish to SQS (<strong>Bedrock Demo - Publish Troubleshooting Event</strong>) so EDA hits the webhook, <em>or</em> start with the manual trigger survey."
+      - "<strong>Prereq.</strong> Run Setup Bedrock (Infrastructure access + inference endpoint JTs) and bind the printed AO AI credential on the Bedrock agent steps (not LiteMaaS)."
+      - "<strong>Outside AO - inject.</strong> Launch <strong>Bedrock Demo - Inject Nginx Fault</strong> (or break nginx by hand) on <code>aws-rhel10</code>."
+      - "<strong>Outside AO - signal.</strong> Publish to SQS (<strong>Bedrock Demo - Publish Troubleshooting Event</strong>, default host <code>aws-rhel10</code>) so EDA hits the webhook, <em>or</em> start with the manual trigger survey."
       - "<strong>AO canvas.</strong> Confirm both triggers exist. Gather evidence → Bedrock plan (show <code>selected_template</code> + confidence) → OpenFlake opens with that plan."
       - "<strong>Approved path.</strong> Approve → golden config → validate → Bedrock close summary → <strong>Close OpenFlake</strong> JT."
       - "<strong>Rejected path (second take).</strong> Reject → Bedrock rejection note → OpenFlake update with no remediation."

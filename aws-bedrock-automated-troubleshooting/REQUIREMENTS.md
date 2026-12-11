@@ -4,7 +4,7 @@
 
 - AAP Controller + automation orchestrator + EDA
 - AWS account: SQS create/send/receive; Bedrock `InvokeModel`
-- RHEL 10 host with SSH from AAP execution environment
+- APD [Deploy Cloud Stack](https://ansible.github.io/product-demos/demos/deploy-cloud-stack/) host **`aws-rhel10`** (SSH from AAP EE)
 - OpenFlake (or ServiceNow-compatible Table API) for incidents
 - LiteLLM (or equivalent) OpenAI-compatible proxy in front of Bedrock - see `infrastructure/aws-bedrock/`
 
@@ -30,6 +30,6 @@
 |---|---|---|
 | `bedrock_event_queue_name` | `aap-bedrock-troubleshooting` | SQS queue |
 | `aws_region` | `us-east-1` | AWS region |
-| `target_host` | (required for publish) | Inventory hostname in SQS payload |
+| `target_host` | `aws-rhel10` | Inventory hostname in SQS payload / JT limit |
 | `ao_webhook_url` | (required for EDA) | AO webhook including `/bedrock-automated-troubleshooting` |
 | `bedrock_model_id` | Claude 3.5 Sonnet on Bedrock | Underlying model for LiteLLM |

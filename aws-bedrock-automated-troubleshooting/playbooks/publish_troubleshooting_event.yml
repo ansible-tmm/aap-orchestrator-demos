@@ -9,7 +9,7 @@
         aws_region: "{{ aws_region | default('us-east-1') }}"
         aws_profile: "{{ aws_profile | default(lookup('env', 'AWS_PROFILE'), true) | default('saml', true) }}"
         bedrock_event_queue_name: "{{ bedrock_event_queue_name | default('aap-bedrock-troubleshooting') }}"
-        target_host: "{{ target_host | default('rhel10-demo') }}"
+        target_host: "{{ target_host | default('aws-rhel10') }}"
         issue_summary: "{{ issue_summary | default('Unknown service degradation - automated troubleshooting requested') }}"
         issue_severity: "{{ issue_severity | default('high') }}"
         event_source: "{{ event_source | default('manual-demo') }}"
