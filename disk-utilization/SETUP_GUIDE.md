@@ -73,7 +73,7 @@ Create six job templates from `disk-utilization/playbooks/`:
 | 116 | Linux - Remediate - Disk Cleanup | `remediate_disk_cleanup.yml` | `disk-demo-vm` |
 | 117 | Notify Chatroom | `notify_chatroom.yml` | localhost |
 | 118 | Linux - Remediate - Continue | `remediate_disk_continue.yml` | `disk-demo-vm` |
-| 119 | Linux - Remediate - Disk Expand | `remediate_disk_expand.yml` | localhost + `disk-demo-vm` |
+| 119 | Linux - Remediate - Disk Expand | `remediate_disk_expand.yml` | `disk-demo-vm` (single host, AWS tasks delegated to `localhost`) |
 | 120 | Disk Utilization - Fallback | `remediate_disk_fallback.yml` | `disk-demo-vm` |
 
 **Credentials:**
