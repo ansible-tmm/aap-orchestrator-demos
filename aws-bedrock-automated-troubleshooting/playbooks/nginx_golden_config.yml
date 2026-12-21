@@ -7,8 +7,8 @@
   become: true
   gather_facts: true
   vars:
-    nginx_conf_path: "{{ nginx_conf_path | default('/etc/nginx/nginx.conf') }}"
-    nginx_html_path: "{{ nginx_html_path | default('/usr/share/nginx/html/index.html') }}"
+    nginx_conf_path: /etc/nginx/nginx.conf
+    nginx_html_path: /usr/share/nginx/html/index.html
 
   tasks:
     - name: Ensure nginx is installed
